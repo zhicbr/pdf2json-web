@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern PDF to JSON Converter</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="main-wrapper">
+        <header>
+            <div class="logo-area">
+                <i class="fa-solid fa-file-code"></i>
+                <h1>PDF to JSON</h1>
+            </div>
+            <p>Convert your documents into structured data instantly.</p>
+        </header>
+
+        <div class="card">
+            <!-- Upload Area -->
+            <div class="upload-area" id="dropZone">
+                <input type="file" id="pdfFile" accept="application/pdf" multiple hidden>
+                <div class="icon-container">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                </div>
+                <h3>Drag & Drop files here</h3>
+                <p>or <span class="browse-btn" id="browseBtn">browse your computer</span></p>
+                <p class="file-info" id="fileCount">No files selected</p>
+            </div>
+
+            <button id="convertBtn" class="primary-btn" disabled>
+                <i class="fa-solid fa-bolt"></i> Start Conversion
+            </button>
+        </div>
+
+        <!-- Results Area -->
+        <div id="resultsContainer" class="results-container">
+            <!-- File items will be injected here via JS -->
+        </div>
+    </div>
+
+    <!-- JSON Preview Modal -->
+    <div id="jsonModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">File Preview</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <pre id="modalJsonContent"></pre>
+            </div>
+            <div class="modal-footer">
+                <button class="secondary-btn close-modal-btn">Close</button>
+                <button class="primary-btn" id="modalCopyBtn">Copy to Clipboard</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.11.338/pdf.min.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
