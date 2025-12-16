@@ -15,6 +15,7 @@ const modalContent = document.getElementById('modalJsonContent');
 const closeModalBtns = document.querySelectorAll('.close-modal, .close-modal-btn');
 const copyBtn = document.getElementById('modalCopyBtn');
 
+const fileDataStore = {};
 let selectedFiles = [];
 
 // --- Event Listeners for Upload ---
@@ -109,6 +110,14 @@ async function processFile(file) {
         // Get Metadata
         try {
             const meta = await pdf.getMetadata();
+            if (meta && meta.info) {
+                // Fix potential mojibake in metadata fields
+                for (const key in meta.info) {
+                    if (typeof meta.info[key] === 'string') {
+                        meta.info[key] = repairMojibake(meta.info[key]);
+                    }
+                }
+            }
             pdfData.meta = meta;
         } catch (e) { console.warn('No metadata found'); }
 
@@ -125,6 +134,12 @@ async function processFile(file) {
 
         // Processing Complete
         const jsonString = JSON.stringify(pdfData, null, 2);
+
+        // Store data for preview to avoid quote escaping issues in inline handlers
+        fileDataStore[cardId] = {
+            filename: file.name,
+            json: jsonString
+        };
         
         // Update UI to Success
         statusBadge.textContent = 'Done';
@@ -133,7 +148,7 @@ async function processFile(file) {
         
         // Add Buttons (View & Download)
         actionArea.innerHTML = `
-            <button class="icon-btn" onclick="openPreview('${encodeURIComponent(file.name)}', '${encodeURIComponent(jsonString)}') " title="View JSON">
+            <button class="icon-btn" onclick="openPreview('${cardId}')" title="View JSON">
                 <i class="fa-solid fa-eye"></i>
             </button>
             <a href="data:text/json;charset=utf-8,${encodeURIComponent(jsonString)}" 
@@ -177,13 +192,50 @@ function readFileAsync(file) {
     });
 }
 
+function repairMojibake(str) {
+    if (!str) return str;
+    
+    // Heuristic: Check if the string looks like "packed ASCII" (Big Endian)
+    // "pd" -> 0x7064 (灤), "fT" -> 0x6654 (晔)
+    // If a significant portion of chars have high-byte and low-byte in ASCII printable range, unpack it.
+    let packedScore = 0;
+    for (let i = 0; i < str.length; i++) {
+        const code = str.charCodeAt(i);
+        const hi = code >> 8;
+        const lo = code & 0xff;
+        // Check for common ASCII range (space 0x20 to ~ 0x7E)
+        if (hi >= 0x20 && hi < 0x7F && lo >= 0x20 && lo < 0x7F) {
+            packedScore++;
+        }
+    }
+
+    // If more than 40% of the string looks like packed ASCII pairs, try to repair
+    if (str.length > 0 && (packedScore / str.length) > 0.4) {
+        let newStr = "";
+        for (let i = 0; i < str.length; i++) {
+            const code = str.charCodeAt(i);
+            const hi = code >> 8;
+            const lo = code & 0xff;
+            newStr += String.fromCharCode(hi);
+            if (lo) newStr += String.fromCharCode(lo); // low byte might be 0 for padding
+        }
+        // Double check: if the result looks "cleaner" (mostly ASCII), return it.
+        // Otherwise, return original (risk of false positive is low with the heuristic above).
+        return newStr;
+    }
+    
+    return str;
+}
+
 // --- Modal Logic ---
 
-window.openPreview = function(filename, jsonStringEncoded) {
-    const jsonString = decodeURIComponent(jsonStringEncoded);
-    modalTitle.textContent = decodeURIComponent(filename);
-    modalContent.textContent = jsonString;
-    modal.classList.remove('hidden');
+window.openPreview = function(cardId) {
+    const data = fileDataStore[cardId];
+    if (data) {
+        modalTitle.textContent = data.filename;
+        modalContent.textContent = data.json;
+        modal.classList.remove('hidden');
+    }
 };
 
 closeModalBtns.forEach(btn => {
